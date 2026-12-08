@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../data/quiz_data.dart';
-import '../models/quiz_models.dart';
 import '../providers/game_provider.dart';
 import '../theme/app_theme.dart';
 import 'stage_result_screen.dart';

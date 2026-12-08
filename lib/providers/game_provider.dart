@@ -15,7 +15,7 @@ class GameProvider extends ChangeNotifier {
   double? _bestIpk;
   String? _bestPredikat;
 
-  List<LeaderboardItem> _leaderboard = List.from(defaultLeaderboard);
+  final List<LeaderboardItem> _leaderboard = List.from(defaultLeaderboard);
 
   // Active Game State
   int _currentStageIndex = 0;

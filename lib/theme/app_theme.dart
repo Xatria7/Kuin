@@ -55,7 +55,6 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: KuinColors.lightBgGround,
         elevation: 0,
-        scaffoldBackgroundColor: KuinColors.lightBgGround,
         iconTheme: IconThemeData(color: KuinColors.lightTextPrimary),
         titleTextStyle: TextStyle(
           color: KuinColors.lightTextPrimary,
@@ -64,7 +63,7 @@ class AppTheme {
           fontFamily: 'serif',
         ),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: KuinColors.lightBgSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -93,7 +92,6 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: KuinColors.darkBgGround,
         elevation: 0,
-        scaffoldBackgroundColor: KuinColors.darkBgGround,
         iconTheme: IconThemeData(color: KuinColors.darkTextPrimary),
         titleTextStyle: TextStyle(
           color: KuinColors.darkTextPrimary,
@@ -102,7 +100,7 @@ class AppTheme {
           fontFamily: 'serif',
         ),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: KuinColors.darkBgSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(

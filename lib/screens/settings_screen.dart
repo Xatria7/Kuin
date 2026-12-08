@@ -227,7 +227,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        activeColor: primaryColor,
+                        activeThumbColor: primaryColor,
                         title: const Text('Efek Suara',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 15)),
@@ -241,7 +241,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Divider(color: borderSubtle, height: 1),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        activeColor: primaryColor,
+                        activeThumbColor: primaryColor,
                         title: const Text('Musik Latar',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 15)),
@@ -255,7 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Divider(color: borderSubtle, height: 1),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        activeColor: primaryColor,
+                        activeThumbColor: primaryColor,
                         title: const Text('Getar (Haptic)',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 15)),

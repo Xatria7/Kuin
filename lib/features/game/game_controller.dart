@@ -12,9 +12,11 @@ import '../../core/utils/game_clock.dart';
 import '../../data/models/game_session.dart';
 import '../../data/models/question.dart';
 import '../../data/repositories/question_repository.dart';
+import '../../data/repositories/repositories_provider.dart';
 import '../../domain/lifelines.dart' as lifelines;
 import '../../domain/question_picker.dart';
 import '../../domain/scoring.dart';
+import '../profile/profile_provider.dart';
 import 'game_state.dart';
 
 /// Argumen satu sesi permainan.
@@ -190,12 +192,24 @@ class GameController extends AutoDisposeFamilyNotifier<GameState, GameArgs> {
     if (state.phase != GamePhase.revealing) return;
     if (state.levelIndex >= GameConfig.totalLevels - 1) {
       state = state.copyWith(phase: GamePhase.finished);
-      ref.read(lastSessionProvider.notifier).state = GameSessionResult(
+      final finishedAt = DateTime.now();
+      final totalMs = state.answers.fold(0, (s, r) => s + r.timeMs);
+      final startedAt = finishedAt.subtract(Duration(milliseconds: totalMs));
+      final profile = ref.read(activeProfileProvider);
+      final profileId = profile?.id ?? 1;
+
+      final sessionResult = GameSessionResult(
+        id: '${startedAt.millisecondsSinceEpoch}_$profileId',
+        profileId: profileId,
         seed: arg.seed,
         mode: GameMode.solo,
+        startedAt: startedAt,
+        finishedAt: finishedAt,
         questions: state.questions,
         answers: state.answers,
       );
+      ref.read(lastSessionProvider.notifier).state = sessionResult;
+      ref.read(sessionRepositoryProvider).saveSessionResult(sessionResult);
       return;
     }
     state = state.copyWith(

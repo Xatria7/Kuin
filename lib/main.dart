@@ -3,9 +3,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/db/app_database.dart';
+import 'core/db/database_provider.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  runApp(const ProviderScope(child: KuinApp()));
+
+  final appDb = AppDatabase();
+  await appDb.init();
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(appDb),
+      ],
+      child: const KuinApp(),
+    ),
+  );
 }

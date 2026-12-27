@@ -17,7 +17,12 @@ import '../../domain/scoring.dart';
 import '../../shared/widgets/kuin_button.dart';
 import '../../shared/widgets/percent_counter.dart';
 import '../../shared/widgets/stage_background.dart';
+import '../duel/duel_controller.dart';
+import '../duel/duel_state.dart';
 import '../game/game_controller.dart';
+import '../profile/profile_provider.dart';
+import '../share/share_helper.dart';
+import '../share/widgets/share_card_widget.dart';
 import 'widgets/confetti_overlay.dart';
 
 class ResultScreen extends ConsumerStatefulWidget {
@@ -28,12 +33,28 @@ class ResultScreen extends ConsumerStatefulWidget {
 }
 
 class _ResultScreenState extends ConsumerState<ResultScreen> {
+  final GlobalKey _shareCardKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final duelState = ref.read(duelControllerProvider);
       final session = ref.read(lastSessionProvider);
+
+      if (duelState != null && session != null) {
+        if (duelState.phase == DuelPhase.player1Playing) {
+          ref.read(duelControllerProvider.notifier).completePlayer1(session);
+          context.go('/duel/handover');
+          return;
+        } else if (duelState.phase == DuelPhase.player2Playing) {
+          ref.read(duelControllerProvider.notifier).completePlayer2(session);
+          context.go('/duel/compare');
+          return;
+        }
+      }
+
       if (session != null && session.scorePercent == 100) {
         unawaited(ref.read(audioServiceProvider).playSfx(SfxId.win));
       }
@@ -75,6 +96,19 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       body: StageBackground(
         child: Stack(
           children: [
+            // Offstage RepaintBoundary for generating PNG Card Image
+            Offstage(
+              offstage: true,
+              child: SingleChildScrollView(
+                child: ShareCardWidget(
+                  repaintKey: _shareCardKey,
+                  session: session,
+                  playerName:
+                      ref.read(activeProfileProvider)?.name ?? 'Mahasiswa',
+                ),
+              ),
+            ),
+
             SafeArea(
               child: Center(
                 child: ConstrainedBox(
@@ -105,10 +139,27 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         const SizedBox(height: 24),
                         _Summary(session: session),
                         const SizedBox(height: 24),
+
+                        // Share Button
+                        KuinButton(
+                          label: Strings.shareResult,
+                          icon: Icons.share,
+                          style: KuinButtonStyle.gold,
+                          onPressed: () {
+                            final profile = ref.read(activeProfileProvider);
+                            ShareHelper.shareResultCard(
+                              repaintKey: _shareCardKey,
+                              session: session,
+                              playerName: profile?.name ?? 'Mahasiswa',
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 10),
+
                         KuinButton(
                           label: Strings.seeReview,
                           icon: Icons.menu_book,
-                          style: KuinButtonStyle.gold,
+                          style: KuinButtonStyle.outline,
                           onPressed: () => context.push('/review'),
                         ),
                         const SizedBox(height: 10),
@@ -151,27 +202,9 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final seconds = (session.totalTimeMs / 1000).toStringAsFixed(1);
-    Widget cell(String label, String value, Color color) => Expanded(
-          child: Column(
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.body(context).copyWith(fontSize: 12),
-              ),
-            ],
-          ),
-        );
+    final correct = session.countOf(AnswerOutcome.correct);
+    final wrong = session.countOf(AnswerOutcome.wrong);
+    final timeout = session.countOf(AnswerOutcome.timeout);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -183,25 +216,72 @@ class _Summary extends StatelessWidget {
       child: Column(
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              cell(Strings.resultCorrect,
-                  '${session.countOf(AnswerOutcome.correct)}', p.correct),
-              cell(Strings.resultWrong,
-                  '${session.countOf(AnswerOutcome.wrong)}', p.wrong),
-              cell(Strings.resultTimeout,
-                  '${session.countOf(AnswerOutcome.timeout)}', p.warning),
+              _StatItem(
+                label: 'Benar',
+                value: '$correct',
+                color: p.correct,
+                icon: Icons.check_circle_outline,
+              ),
+              _StatItem(
+                label: 'Salah',
+                value: '$wrong',
+                color: p.wrong,
+                icon: Icons.cancel_outlined,
+              ),
+              _StatItem(
+                label: 'Waktu Habis',
+                value: '$timeout',
+                color: p.textSecondary,
+                icon: Icons.timer_off_outlined,
+              ),
             ],
           ),
-          const Divider(height: 24),
+          const SizedBox(height: 12),
+          Divider(color: p.borderSubtle, height: 1),
+          const SizedBox(height: 12),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              cell(Strings.resultTotalTime, '$seconds dtk', p.textPrimary),
-              cell(Strings.resultLifelines, '${session.lifelinesUsed}/2',
-                  p.textPrimary),
+              Text(
+                'Total Waktu: ${(session.totalTimeMs / 1000).toStringAsFixed(1)}s',
+                style: AppTextStyles.body(context),
+              ),
+              Text(
+                'Bantuan: ${session.lifelinesUsed}/2',
+                style: AppTextStyles.body(context),
+              ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StatItem extends StatelessWidget {
+  const _StatItem({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 24),
+        const SizedBox(height: 4),
+        Text(value, style: AppTextStyles.title(context).copyWith(color: color)),
+        Text(label, style: AppTextStyles.label(context)),
+      ],
     );
   }
 }

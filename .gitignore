@@ -50,3 +50,5 @@ app.*.map.json
 PRD.md
 design.md
 AGENTS.md
+key.jks
+key.properties

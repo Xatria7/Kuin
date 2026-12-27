@@ -2,12 +2,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuin/core/audio/audio_service.dart';
 import 'package:kuin/core/utils/game_clock.dart';
+import 'package:kuin/core/db/app_database.dart';
+import 'package:kuin/data/models/game_session.dart';
+import 'package:kuin/data/models/profile.dart';
 import 'package:kuin/data/models/question.dart';
 import 'package:kuin/data/repositories/question_repository.dart';
+import 'package:kuin/data/repositories/session_repository.dart';
+import 'package:kuin/data/repositories/repositories_provider.dart';
 import 'package:kuin/features/game/game_controller.dart';
 import 'package:kuin/features/game/game_state.dart';
+import 'package:kuin/features/profile/profile_provider.dart';
 
 import '../helpers/test_bank.dart';
+
+class FakeSessionRepository extends SessionRepository {
+  FakeSessionRepository() : super(AppDatabase());
+
+  @override
+  Future<void> saveSessionResult(GameSessionResult result) async {}
+}
 
 class FakeClock implements GameClock {
   int ms = 0;
@@ -61,6 +74,16 @@ void main() {
       questionBankProvider.overrideWith((ref) async => testBank()),
       gameClockFactoryProvider.overrideWithValue(() => clock),
       audioServiceProvider.overrideWithValue(audio),
+      sessionRepositoryProvider.overrideWithValue(FakeSessionRepository()),
+      activeProfileProvider.overrideWith((ref) => ActiveProfileNotifier(
+            null,
+            initialProfile: Profile(
+              id: 1,
+              name: 'Test Profile',
+              avatarIndex: 0,
+              createdAt: DateTime.now(),
+            ),
+          )),
     ]);
     await container.read(questionBankProvider.future);
     // Menjaga provider autoDispose tetap hidup selama test.

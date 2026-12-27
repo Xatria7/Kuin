@@ -78,6 +78,7 @@ class Strings {
   static const resultTotalTime = 'Total waktu';
   static const resultLifelines = 'Bantuan dipakai';
   static const seeReview = 'Lihat Pembahasan';
+  static const shareResult = 'Bagikan Hasil';
   static const playAgain = 'Main Lagi';
   static const backHome = 'Beranda';
 

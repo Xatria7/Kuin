@@ -135,6 +135,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         context.go('/play/$seed');
                       },
                     ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              foregroundColor: p.textPrimary,
+                              side: BorderSide(color: p.borderSubtle),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () => context.push('/duel/setup'),
+                            icon: const Icon(Icons.sports_kabaddi, size: 20),
+                            label: const Text('Tantang Teman',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              foregroundColor: p.textPrimary,
+                              side: BorderSide(color: p.borderSubtle),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () => context.push('/achievements'),
+                            icon: const Icon(Icons.military_tech, size: 20),
+                            label: const Text('Lencana',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 28),
                     _HowToPlay(),
                   ],

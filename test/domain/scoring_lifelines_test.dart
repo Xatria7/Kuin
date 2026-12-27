@@ -19,8 +19,12 @@ AnswerRecord _rec(int level, AnswerOutcome o, {int timeMs = 1000}) =>
     );
 
 GameSessionResult _session(List<AnswerRecord> a) => GameSessionResult(
+      id: 'test_session_1',
+      profileId: 1,
       seed: 1,
       mode: GameMode.solo,
+      startedAt: DateTime(2026, 1, 1),
+      finishedAt: DateTime(2026, 1, 1, 0, 5),
       questions: const [],
       answers: a,
     );

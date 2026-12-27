@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="web/index.html" type="DartWebdevConfigurationType" factoryName="Dart Web" editBeforeRun="true" focusToolWindowBeforeRun="true" singleton="false" nameIsGenerated="true">
+    <option name="htmlFilePath" value="$PROJECT_DIR$/web/index.html" />
+    <option name="webdevPort" value="53322" />
+    <method v="2" />
+  </configuration>
+</component>

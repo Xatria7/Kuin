@@ -10,6 +10,8 @@ class LeaderboardEntry {
   final int scorePercent;
   final int totalTimeMs;
   final DateTime finishedAt;
+  final String mode;
+  final int seed;
 
   const LeaderboardEntry({
     required this.sessionId,
@@ -19,6 +21,28 @@ class LeaderboardEntry {
     required this.scorePercent,
     required this.totalTimeMs,
     required this.finishedAt,
+    this.mode = 'solo',
+    this.seed = 0,
+  });
+}
+
+class StoredAnswerRecord {
+  final int level;
+  final String questionId;
+  final int? selectedIndex;
+  final String outcome;
+  final int timeMs;
+  final String? lifelineUsed;
+  final int points;
+
+  const StoredAnswerRecord({
+    required this.level,
+    required this.questionId,
+    required this.selectedIndex,
+    required this.outcome,
+    required this.timeMs,
+    required this.lifelineUsed,
+    required this.points,
   });
 }
 
@@ -39,6 +63,8 @@ class SessionRepository {
         scorePercent: result.scorePercent,
         totalTimeMs: result.totalTimeMs,
         finishedAt: result.finishedAt,
+        mode: result.mode.name,
+        seed: result.seed,
       ));
       return;
     }
@@ -93,22 +119,37 @@ class SessionRepository {
     });
   }
 
-  /// Get top 10 sessions across all profiles for local leaderboard.
-  Future<List<LeaderboardEntry>> getTopLeaderboard({int limit = 10}) async {
+  /// Get top 10 SOLO sessions across all profiles (or filtered by [profileId]).
+  /// Duel results are excluded per PRD FR-84.
+  Future<List<LeaderboardEntry>> getTopLeaderboard({
+    int limit = 10,
+    int? profileId,
+  }) async {
     if (!_appDb.isReady) {
-      final list = List<LeaderboardEntry>.from(_memoryLeaderboard);
-      list.sort((a, b) => b.scorePercent.compareTo(a.scorePercent));
+      final list = _memoryLeaderboard
+          .where((e) =>
+              e.mode == 'solo' &&
+              (profileId == null || e.profileId == profileId))
+          .toList();
+      list.sort((a, b) {
+        final byScore = b.scorePercent.compareTo(a.scorePercent);
+        if (byScore != 0) return byScore;
+        return a.totalTimeMs.compareTo(b.totalTimeMs);
+      });
       return list.take(limit).toList();
     }
 
+    final whereProfile = profileId != null ? 'AND s.profile_id = ?' : '';
+    final args = <Object>[if (profileId != null) profileId, limit];
     final List<Map<String, dynamic>> maps = await _appDb.db.rawQuery('''
       SELECT s.id as session_id, s.profile_id, p.name, p.avatar_index,
-             s.score_percent, s.total_time_ms, s.finished_at
+             s.score_percent, s.total_time_ms, s.finished_at, s.mode, s.seed
       FROM SESSIONS s
       JOIN PROFILES p ON s.profile_id = p.id
+      WHERE s.mode = 'solo' $whereProfile
       ORDER BY s.score_percent DESC, s.total_time_ms ASC
       LIMIT ?
-    ''', [limit]);
+    ''', args);
 
     return maps
         .map((m) => LeaderboardEntry(
@@ -118,8 +159,10 @@ class SessionRepository {
               avatarIndex: m['avatar_index'] as int,
               scorePercent: m['score_percent'] as int,
               totalTimeMs: m['total_time_ms'] as int,
-              finishedAt: DateTime.fromMillisecondsSinceEpoch(
-                  m['finished_at'] as int),
+              finishedAt:
+                  DateTime.fromMillisecondsSinceEpoch(m['finished_at'] as int),
+              mode: (m['mode'] as String?) ?? 'solo',
+              seed: (m['seed'] as int?) ?? 0,
             ))
         .toList();
   }
@@ -132,7 +175,7 @@ class SessionRepository {
 
     final List<Map<String, dynamic>> maps = await _appDb.db.rawQuery('''
       SELECT s.id as session_id, s.profile_id, p.name, p.avatar_index,
-             s.score_percent, s.total_time_ms, s.finished_at
+             s.score_percent, s.total_time_ms, s.finished_at, s.mode, s.seed
       FROM SESSIONS s
       JOIN PROFILES p ON s.profile_id = p.id
       WHERE s.profile_id = ?
@@ -147,8 +190,58 @@ class SessionRepository {
               avatarIndex: m['avatar_index'] as int,
               scorePercent: m['score_percent'] as int,
               totalTimeMs: m['total_time_ms'] as int,
-              finishedAt: DateTime.fromMillisecondsSinceEpoch(
-                  m['finished_at'] as int),
+              finishedAt:
+                  DateTime.fromMillisecondsSinceEpoch(m['finished_at'] as int),
+              mode: (m['mode'] as String?) ?? 'solo',
+              seed: (m['seed'] as int?) ?? 0,
+            ))
+        .toList();
+  }
+
+  /// Get all saved answers for a specific session (for Review & Stats).
+  Future<List<StoredAnswerRecord>> getAnswersForSession(
+      String sessionId) async {
+    if (!_appDb.isReady) return [];
+    final maps = await _appDb.db.query(
+      'ANSWERS',
+      where: 'session_id = ?',
+      whereArgs: [sessionId],
+      orderBy: 'level ASC',
+    );
+    return maps
+        .map((m) => StoredAnswerRecord(
+              level: m['level'] as int,
+              questionId: m['question_id'] as String,
+              selectedIndex: m['selected_index'] as int?,
+              outcome: m['outcome'] as String,
+              timeMs: m['time_ms'] as int,
+              lifelineUsed: m['lifeline_used'] as String?,
+              points: m['points'] as int,
+            ))
+        .toList();
+  }
+
+  /// Get all answers recorded across all sessions of a profile (for Stats & Achievements).
+  Future<List<StoredAnswerRecord>> getAllAnswersForProfile(
+      int profileId) async {
+    if (!_appDb.isReady) return [];
+    final maps = await _appDb.db.rawQuery('''
+      SELECT a.level, a.question_id, a.selected_index, a.outcome,
+             a.time_ms, a.lifeline_used, a.points
+      FROM ANSWERS a
+      JOIN SESSIONS s ON a.session_id = s.id
+      WHERE s.profile_id = ?
+      ORDER BY s.finished_at ASC, a.level ASC
+    ''', [profileId]);
+    return maps
+        .map((m) => StoredAnswerRecord(
+              level: m['level'] as int,
+              questionId: m['question_id'] as String,
+              selectedIndex: m['selected_index'] as int?,
+              outcome: m['outcome'] as String,
+              timeMs: m['time_ms'] as int,
+              lifelineUsed: m['lifeline_used'] as String?,
+              points: m['points'] as int,
             ))
         .toList();
   }

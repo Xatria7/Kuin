@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/repositories/repositories_provider.dart';
 import '../constants/game_config.dart';
 
 @immutable
@@ -32,7 +35,7 @@ class AudioSettings {
   }
 }
 
-/// Pengaturan audio sementara di memori (akan disimpan di `shared_preferences` pada M3).
+/// Pengaturan audio persisten via [SettingsRepository] (fallback ke memori saat test).
 final audioSettingsProvider =
     NotifierProvider<AudioSettingsController, AudioSettings>(
   AudioSettingsController.new,
@@ -40,15 +43,39 @@ final audioSettingsProvider =
 
 class AudioSettingsController extends Notifier<AudioSettings> {
   @override
-  AudioSettings build() => const AudioSettings();
+  AudioSettings build() {
+    final repo = ref.read(settingsRepositoryProvider);
+    if (repo == null) return const AudioSettings();
+    final saved = repo.loadSettings();
+    return AudioSettings(
+      musicEnabled: saved.bgmEnabled,
+      sfxEnabled: saved.sfxEnabled,
+      musicVolume: saved.bgmVolume,
+      sfxVolume: saved.sfxVolume,
+    );
+  }
 
-  void setMusicEnabled(bool value) =>
-      state = state.copyWith(musicEnabled: value);
+  void setMusicEnabled(bool value) {
+    state = state.copyWith(musicEnabled: value);
+    final repo = ref.read(settingsRepositoryProvider);
+    if (repo != null) unawaited(repo.setBgmEnabled(value));
+  }
 
-  void setSfxEnabled(bool value) => state = state.copyWith(sfxEnabled: value);
+  void setSfxEnabled(bool value) {
+    state = state.copyWith(sfxEnabled: value);
+    final repo = ref.read(settingsRepositoryProvider);
+    if (repo != null) unawaited(repo.setSfxEnabled(value));
+  }
 
-  void setMusicVolume(double value) =>
-      state = state.copyWith(musicVolume: value);
+  void setMusicVolume(double value) {
+    state = state.copyWith(musicVolume: value);
+    final repo = ref.read(settingsRepositoryProvider);
+    if (repo != null) unawaited(repo.setBgmVolume(state.musicVolume));
+  }
 
-  void setSfxVolume(double value) => state = state.copyWith(sfxVolume: value);
+  void setSfxVolume(double value) {
+    state = state.copyWith(sfxVolume: value);
+    final repo = ref.read(settingsRepositoryProvider);
+    if (repo != null) unawaited(repo.setSfxVolume(state.sfxVolume));
+  }
 }

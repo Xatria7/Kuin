@@ -40,6 +40,7 @@ class AppDatabase {
         path,
         version: _dbVersion,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       );
     } catch (_) {
       sqfliteFfiInit();
@@ -49,6 +50,7 @@ class AppDatabase {
         options: OpenDatabaseOptions(
           version: _dbVersion,
           onCreate: _onCreate,
+          onUpgrade: _onUpgrade,
         ),
       );
     }
@@ -114,6 +116,23 @@ class AppDatabase {
         'CREATE INDEX idx_sessions_profile_finished ON SESSIONS(profile_id, finished_at)');
     await db.execute(
         'CREATE INDEX idx_sessions_score_time ON SESSIONS(score_percent DESC, total_time_ms ASC)');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    // Migrasi skema ditambahkan di sini saat _dbVersion dinaikkan.
+  }
+
+  /// Menghapus seluruh data lokal (untuk fitur reset data 2 langkah).
+  Future<void> clearAllData() async {
+    final database = _db;
+    if (database == null) return;
+    await database.transaction((txn) async {
+      await txn.delete('ANSWERS');
+      await txn.delete('SESSIONS');
+      await txn.delete('ACHIEVEMENTS_UNLOCKED');
+      await txn.delete('SEEN_QUESTIONS');
+      await txn.delete('PROFILES');
+    });
   }
 
   Future<void> close() async {

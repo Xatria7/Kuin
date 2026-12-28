@@ -6,13 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/audio/audio_service.dart';
+import '../../core/constants/achievements.dart';
 import '../../core/constants/anim_durations.dart';
 import '../../core/constants/game_config.dart';
 import '../../core/constants/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../data/models/achievement.dart';
 import '../../data/models/game_session.dart';
 import '../../data/models/question.dart';
+import '../../data/repositories/repositories_provider.dart';
 import '../../domain/scoring.dart';
 import '../../shared/widgets/kuin_button.dart';
 import '../../shared/widgets/percent_counter.dart';
@@ -50,6 +53,18 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
           return;
         } else if (duelState.phase == DuelPhase.player2Playing) {
           ref.read(duelControllerProvider.notifier).completePlayer2(session);
+          final updatedDuel = ref.read(duelControllerProvider);
+          final activeProfile = ref.read(activeProfileProvider);
+          if (updatedDuel != null &&
+              activeProfile != null &&
+              updatedDuel.winnerName == updatedDuel.player1Name) {
+            unawaited(ref
+                .read(achievementRepositoryProvider)
+                .unlockAchievements(
+                  activeProfile.id,
+                  const [AchievementId.duelWin],
+                ));
+          }
           context.go('/duel/compare');
           return;
         }
@@ -91,6 +106,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
     final score = session.scorePercent;
     final title = titleFor(score);
+    final newlyUnlocked = ref.watch(newlyUnlockedAchievementsProvider);
 
     return Scaffold(
       body: StageBackground(
@@ -138,6 +154,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         ).animate(delay: AnimDurations.resultCount).fadeIn(),
                         const SizedBox(height: 24),
                         _Summary(session: session),
+                        if (newlyUnlocked.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          _UnlockedBanner(ids: newlyUnlocked),
+                        ],
                         const SizedBox(height: 24),
 
                         // Share Button
@@ -253,6 +273,65 @@ class _Summary extends StatelessWidget {
                 style: AppTextStyles.body(context),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnlockedBanner extends StatelessWidget {
+  const _UnlockedBanner({required this.ids});
+
+  final List<AchievementId> ids;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.accentBrassSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.accentBrass, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.military_tech, color: p.accentBrass, size: 22),
+              const SizedBox(width: 8),
+              Text(
+                'Lencana Baru Terbuka!',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: p.accentBrass,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: ids.map((id) {
+              final info = allAchievements[id];
+              return Chip(
+                backgroundColor: p.bgSurface,
+                side: BorderSide(color: p.accentBrass),
+                label: Text(
+                  info?.title ?? id.name,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: p.textPrimary,
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),

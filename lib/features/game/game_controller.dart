@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/audio/audio_service.dart';
@@ -9,13 +9,16 @@ import '../../core/constants/anim_durations.dart';
 import '../../core/constants/game_config.dart';
 import '../../core/constants/strings.dart';
 import '../../core/utils/game_clock.dart';
+import '../../data/models/achievement.dart';
 import '../../data/models/game_session.dart';
 import '../../data/models/question.dart';
 import '../../data/repositories/question_repository.dart';
 import '../../data/repositories/repositories_provider.dart';
+import '../../domain/achievement_rules.dart';
 import '../../domain/lifelines.dart' as lifelines;
 import '../../domain/question_picker.dart';
 import '../../domain/scoring.dart';
+import '../duel/duel_controller.dart';
 import '../profile/profile_provider.dart';
 import 'game_state.dart';
 
@@ -50,6 +53,13 @@ final remainingSecondsProvider =
 /// Hasil sesi terakhir yang selesai (untuk layar Hasil & Pembahasan).
 final lastSessionProvider = StateProvider<GameSessionResult?>((ref) => null);
 
+/// Daftar lencana yang baru terbuka pada sesi terakhir.
+final newlyUnlockedAchievementsProvider =
+    StateProvider<List<AchievementId>>((ref) => const []);
+
+/// Daftar ID soal yang baru dilihat (diisi sebelum navigasi ke mode solo).
+final seenQuestionIdsProvider = StateProvider<Set<String>>((ref) => const {});
+
 final gameControllerProvider = NotifierProvider.autoDispose
     .family<GameController, GameState, GameArgs>(GameController.new);
 
@@ -66,10 +76,13 @@ class GameController extends AutoDisposeFamilyNotifier<GameState, GameArgs> {
     ref.onDispose(_cancelTimers);
 
     final bank = ref.read(questionBankProvider).requireValue;
+    final isDuel = ref.read(duelControllerProvider) != null;
+    final seenIds = isDuel ? const <String>{} : ref.read(seenQuestionIdsProvider);
     try {
       final questions = pickQuestions(
         bank: bank,
         seed: arg.seed,
+        recentlySeenIds: seenIds,
         onlyVerified: GameConfig.requireVerifiedQuestions,
         currentYear: ref.read(currentYearProvider),
       );
@@ -198,18 +211,23 @@ class GameController extends AutoDisposeFamilyNotifier<GameState, GameArgs> {
       final profile = ref.read(activeProfileProvider);
       final profileId = profile?.id ?? 1;
 
+      final duelState = ref.read(duelControllerProvider);
+      final mode = duelState != null ? GameMode.duel : GameMode.solo;
+
       final sessionResult = GameSessionResult(
         id: '${startedAt.millisecondsSinceEpoch}_$profileId',
         profileId: profileId,
         seed: arg.seed,
-        mode: GameMode.solo,
+        mode: mode,
         startedAt: startedAt,
         finishedAt: finishedAt,
         questions: state.questions,
         answers: state.answers,
+        duelId: duelState != null ? 'duel_${duelState.seed}' : null,
       );
       ref.read(lastSessionProvider.notifier).state = sessionResult;
-      ref.read(sessionRepositoryProvider).saveSessionResult(sessionResult);
+      ref.read(newlyUnlockedAchievementsProvider.notifier).state = const [];
+      unawaited(_persistAndEvaluate(sessionResult));
       return;
     }
     state = state.copyWith(
@@ -306,6 +324,64 @@ class GameController extends AutoDisposeFamilyNotifier<GameState, GameArgs> {
   }
 
   // ------------------------------------------------------------- internal
+
+  Future<void> _persistAndEvaluate(GameSessionResult latest) async {
+    try {
+      final sessionRepo = ref.read(sessionRepositoryProvider);
+      await sessionRepo.saveSessionResult(latest);
+
+      final achievementRepo = ref.read(achievementRepositoryProvider);
+      final unlockedBefore =
+          await achievementRepo.getUnlockedAchievements(latest.profileId);
+      final history = await sessionRepo.getProfileHistory(latest.profileId);
+      final allAnswers =
+          await sessionRepo.getAllAnswersForProfile(latest.profileId);
+
+      // Hitung akumulasi jawaban benar per kategori dari riwayat DB
+      final bank = ref.read(questionBankProvider).valueOrNull ?? const [];
+      final categoryById = {for (final q in bank) q.id: q.category};
+
+      final extraCorrectByCategory = <Category, int>{};
+      for (final ans in allAnswers) {
+        if (ans.outcome == AnswerOutcome.correct.name) {
+          final cat = categoryById[ans.questionId];
+          if (cat != null) {
+            extraCorrectByCategory[cat] =
+                (extraCorrectByCategory[cat] ?? 0) + 1;
+          }
+        }
+      }
+
+      // Evaluasi aturan standar (sesi sebelumnya tidak perlu duplikat latest)
+      final newly = evaluateAchievements(
+        latest: latest,
+        allSessions: const [],
+        unlockedBefore: unlockedBefore,
+      );
+
+      // Tambahkan pengecekan akumulasi lintas sesi dari DB
+      void checkAccum(AchievementId id, bool cond) {
+        if (cond && !unlockedBefore.contains(id) && !newly.contains(id)) {
+          newly.add(id);
+        }
+      }
+
+      checkAccum(AchievementId.loyal, history.length >= 20);
+      checkAccum(AchievementId.islamic,
+          (extraCorrectByCategory[Category.keislaman] ?? 0) >= 10);
+      checkAccum(AchievementId.sundanese,
+          (extraCorrectByCategory[Category.sunda] ?? 0) >= 10);
+      checkAccum(AchievementId.historian,
+          (extraCorrectByCategory[Category.sejarah] ?? 0) >= 10);
+
+      if (newly.isNotEmpty) {
+        await achievementRepo.unlockAchievements(latest.profileId, newly);
+        ref.read(newlyUnlockedAchievementsProvider.notifier).state = newly;
+      }
+    } catch (_) {
+      // Jangan ganggu alur UI apabila persistensi gagal di mode memory/test.
+    }
+  }
 
   void _setRemaining(int seconds) {
     final notifier = ref.read(remainingSecondsProvider(arg).notifier);

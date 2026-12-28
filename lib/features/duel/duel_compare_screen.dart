@@ -89,7 +89,7 @@ class DuelCompareScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pemenang ditentukan berdasarkan skor tertinggi dan total waktu menjawab terbisa!',
+                        'Pemenang ditentukan berdasarkan skor tertinggi dan total waktu menjawab tercepat!',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,

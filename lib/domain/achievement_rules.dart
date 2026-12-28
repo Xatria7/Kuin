@@ -6,6 +6,7 @@ List<AchievementId> evaluateAchievements({
   required GameSessionResult latest,
   required List<GameSessionResult> allSessions,
   required Set<AchievementId> unlockedBefore,
+  bool isDuelWinner = false,
 }) {
   final newUnlocked = <AchievementId>[];
 
@@ -96,7 +97,7 @@ List<AchievementId> evaluateAchievements({
   // 10. duelWin: Menang di mode Tantang Teman
   if (!isUnlocked(AchievementId.duelWin) &&
       latest.mode == GameMode.duel &&
-      latest.scorePercent >= 50) {
+      isDuelWinner) {
     newUnlocked.add(AchievementId.duelWin);
   }
 

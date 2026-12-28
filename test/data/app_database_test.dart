@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:kuin/core/db/app_database.dart';
+import 'package:kuin/data/models/game_session.dart';
+import 'package:kuin/data/models/question.dart';
 import 'package:kuin/data/repositories/profile_repository.dart';
 import 'package:kuin/data/repositories/session_repository.dart';
 
@@ -89,7 +91,8 @@ void main() {
     expect(profiles.first.name, equals('Rizky'));
   });
 
-  test('SessionRepository fetches top leaderboard', () async {
+  test('SessionRepository fetches top leaderboard and excludes duel sessions',
+      () async {
     final profileRepo = ProfileRepository(appDb);
     final sessionRepo = SessionRepository(appDb);
 
@@ -97,7 +100,37 @@ void main() {
     final leaderboard = await sessionRepo.getTopLeaderboard();
     expect(leaderboard, isEmpty);
 
+    final now = DateTime.now();
+    await sessionRepo.saveSessionResult(
+      GameSessionResult(
+        id: 'duel_1',
+        profileId: p.id,
+        seed: 1,
+        mode: GameMode.duel,
+        startedAt: now,
+        finishedAt: now,
+        questions: const [],
+        answers: const [],
+      ),
+    );
+    await sessionRepo.saveSessionResult(
+      GameSessionResult(
+        id: 'solo_1',
+        profileId: p.id,
+        seed: 2,
+        mode: GameMode.solo,
+        startedAt: now,
+        finishedAt: now,
+        questions: const [],
+        answers: const [],
+      ),
+    );
+
+    final top = await sessionRepo.getTopLeaderboard();
+    expect(top.length, 1);
+    expect(top.first.sessionId, 'solo_1');
+
     final history = await sessionRepo.getProfileHistory(p.id);
-    expect(history, isEmpty);
+    expect(history.length, 2);
   });
 }

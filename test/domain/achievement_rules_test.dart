@@ -101,5 +101,39 @@ void main() {
 
       expect(unlocked, contains(AchievementId.perfectHard));
     });
+
+    test('unlocks duelWin only when isDuelWinner is true', () {
+      final duelSession = makeSession(mode: GameMode.duel);
+
+      final notWinner = evaluateAchievements(
+        latest: duelSession,
+        allSessions: [],
+        unlockedBefore: {},
+        isDuelWinner: false,
+      );
+      expect(notWinner, isNot(contains(AchievementId.duelWin)));
+
+      final winner = evaluateAchievements(
+        latest: duelSession,
+        allSessions: [],
+        unlockedBefore: {},
+        isDuelWinner: true,
+      );
+      expect(winner, contains(AchievementId.duelWin));
+    });
+
+    test('does not unlock achievements twice', () {
+      final session = makeSession();
+      final unlocked = evaluateAchievements(
+        latest: session,
+        allSessions: [],
+        unlockedBefore: {
+          AchievementId.firstGame,
+          AchievementId.uinSejati,
+        },
+      );
+      expect(unlocked, isNot(contains(AchievementId.firstGame)));
+      expect(unlocked, isNot(contains(AchievementId.uinSejati)));
+    });
   });
 }

@@ -1,4 +1,4 @@
-package com.example.kuin
+package app.project.kuin
 
 import io.flutter.embedding.android.FlutterActivity
 

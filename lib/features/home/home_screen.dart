@@ -12,9 +12,13 @@ import '../../core/constants/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/theme_mode_provider.dart';
+import '../../data/repositories/repositories_provider.dart';
 import '../../shared/widgets/audio_settings_sheet.dart';
 import '../../shared/widgets/kuin_button.dart';
 import '../../shared/widgets/stage_background.dart';
+import '../duel/duel_controller.dart';
+import '../game/game_controller.dart';
+import '../profile/profile_provider.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -92,12 +96,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                             IconButton(
                               tooltip: Strings.themeToggleTooltip,
-                              onPressed: () =>
-                                  ref.read(themeModeProvider.notifier).state =
-                                      isDark ? ThemeMode.light : ThemeMode.dark,
+                              onPressed: () => ref
+                                  .read(themeModeProvider.notifier)
+                                  .toggle(),
                               icon: Icon(
                                 isDark ? Icons.light_mode : Icons.dark_mode,
                                 color: p.accentBrass,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Pengaturan',
+                              onPressed: () => context.push('/settings'),
+                              icon: Icon(
+                                Icons.settings_outlined,
+                                color: p.textSecondary,
                               ),
                             ),
                           ],
@@ -129,7 +141,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     KuinButton(
                       label: Strings.playSolo,
                       icon: Icons.play_arrow_rounded,
-                      onPressed: () {
+                      onPressed: () async {
+                        // Pastikan tidak sedang dalam mode duel.
+                        ref.read(duelControllerProvider.notifier).resetDuel();
+                        // Muat riwayat soal dilihat untuk prioritas soal baru.
+                        final profile = ref.read(activeProfileProvider);
+                        if (profile != null) {
+                          final seen = await ref
+                              .read(sessionRepositoryProvider)
+                              .getSeenQuestionIds(profile.id);
+                          ref.read(seenQuestionIdsProvider.notifier).state =
+                              seen;
+                        } else {
+                          ref.read(seenQuestionIdsProvider.notifier).state =
+                              const {};
+                        }
+                        if (!context.mounted) return;
                         // Seed dibuat di lapisan UI; domain tetap deterministik.
                         final seed = Random().nextInt(1 << 31);
                         context.go('/play/$seed');
@@ -168,6 +195,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             onPressed: () => context.push('/achievements'),
                             icon: const Icon(Icons.military_tech, size: 20),
                             label: const Text('Lencana',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              foregroundColor: p.textPrimary,
+                              side: BorderSide(color: p.borderSubtle),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () => context.push('/leaderboard'),
+                            icon: const Icon(Icons.leaderboard_outlined,
+                                size: 20),
+                            label: const Text('Peringkat',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              foregroundColor: p.textPrimary,
+                              side: BorderSide(color: p.borderSubtle),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () => context.push('/stats'),
+                            icon: const Icon(Icons.bar_chart_rounded, size: 20),
+                            label: const Text('Statistik',
                                 style: TextStyle(fontWeight: FontWeight.bold)),
                           ),
                         ),
